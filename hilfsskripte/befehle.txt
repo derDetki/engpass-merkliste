@@ -1,0 +1,112 @@
+==========================================================
+BEFEHLE – Web Engineering Projekt (Engpass-Merkliste)
+Nur zum Nachschlagen / Copy-Paste. NICHT Teil der App.
+==========================================================
+
+
+----------------------------------------------------------
+0. WICHTIGE PFADE
+----------------------------------------------------------
+Projektordner:        /Users/ottodetki/Documents/4.Semester/WebEngNeu/Projekt
+MongoDB-Programm:     /opt/homebrew/bin/mongod   (Homebrew, mongodb-community@7.0, v7.0.34)
+MongoDB-Konfig:       /opt/homebrew/etc/mongod.conf
+MongoDB-Daten:        /opt/homebrew/var/mongodb
+MongoDB-Log:          /opt/homebrew/var/log/mongodb/mongo.log
+MongoDB-Adresse:      mongodb://localhost:27017
+Compass:              Programme -> MongoDB Compass.app
+
+
+----------------------------------------------------------
+1. IN DEN PROJEKTORDNER WECHSELN
+----------------------------------------------------------
+cd /Users/ottodetki/Documents/4.Semester/WebEngNeu/Projekt
+
+
+----------------------------------------------------------
+2. MONGODB-SERVER STARTEN  (eigenes Terminal, offen lassen!)
+----------------------------------------------------------
+mongod --config /opt/homebrew/etc/mongod.conf
+
+-> Terminal bleibt "still" = Server läuft.
+-> Beenden: Ctrl + C
+
+
+----------------------------------------------------------
+3. PRÜFEN, OB MONGODB LÄUFT  (in einem anderen Terminal)
+----------------------------------------------------------
+pgrep -l mongod
+
+-> Ausgabe z. B. "5479 mongod" = läuft
+-> keine Ausgabe = läuft nicht -> Punkt 2 ausführen
+
+
+----------------------------------------------------------
+4. WEB-APP STARTEN  (NEU, eigenes Terminal, im Projektordner)
+----------------------------------------------------------
+npm start
+
+-> "Erfolgreich mit MongoDB verbunden!" + "Server gestartet: http://localhost:3000"
+-> Beenden: Ctrl + C   (nach jeder Änderung an index.js neu starten!)
+-> Browser: http://localhost:3000
+
+
+----------------------------------------------------------
+5. EINMALIG: BASG-DATEN NEU AUFBEREITEN (nur bei Bedarf)
+----------------------------------------------------------
+(Seit Schritt 7 einfacher: in der App Knopf "BASG-Daten aktualisieren")
+a) Neue XML herunterladen:
+   https://webservices.basg.gv.at/medicineshortage/export/v1/download
+   -> speichern als hilfsskripte/basg_engpaesse.xml
+b) Umwandeln (im Projektordner):
+   node hilfsskripte/xml_umwandeln.js
+c) Ergebnis hilfsskripte/basg_engpaesse.json in Compass importieren
+
+
+----------------------------------------------------------
+6. VERSIONEN (Stand 24.11.2026)
+----------------------------------------------------------
+node -v    -> v26.0.0
+npm -v     -> 11.12.1
+mongod --version -> 7.0.34
+
+----------------------------------------------------------
+7. API TESTEN (Server muss laufen; eigenes Terminal)
+----------------------------------------------------------
+NEU: Die _id der BASG-Einträge ändert sich bei JEDER BASG-Aktualisierung!
+     Neue _id holen: Compass -> Filter { bezeichnung: "Bisoprolol ratiopharm 10 mg - Tabletten" }
+     Für die Präsentation besser einen EIGENEN Testeintrag verwenden (dessen _id bleibt).
+     Stand 16.12.2026: Bisoprolol ratiopharm 10 mg = 6b202c1bed6f69a7ad7cacec
+
+Im Browser (nur GET, NEU: nur wenn in der App angemeldet, sonst 401):
+http://localhost:3000/api/engpaesse
+http://localhost:3000/api/engpaesse?status=verfügbar
+http://localhost:3000/api/engpaesse/6b202c1bed6f69a7ad7cacec
+
+Anlegen (POST):
+curl -X POST http://localhost:3000/api/engpaesse -H "Content-Type: application/json" -d '{"pzn":"1234567","bezeichnung":"Testmedikament 500 mg","status":"Nicht verfügbar","darreichungsform":"Tablette","wirkstoffe":"TESTWIRKSTOFF","grund":"Sonstiger","beginn":"2026-11-24"}'
+
+Status ändern (PUT) – <ID> durch die _id aus der POST-Antwort ersetzen:
+curl -X PUT http://localhost:3000/api/engpaesse/<ID> -H "Content-Type: application/json" -d '{"status":"verfügbar"}'
+
+Löschen (DELETE):
+curl -X DELETE http://localhost:3000/api/engpaesse/<ID>
+
+(NEU: Diese drei curl-Befehle brauchen seit Schritt 6 ebenfalls das Cookie,
+ also zusätzlich  -b "auth=6b07390dbbcdec58740678c4"  einfügen, sonst 401.)
+
+
+----------------------------------------------------------
+8. LOGIN & SICHERHEIT TESTEN
+----------------------------------------------------------
+Test-Benutzer:  Name otto  /  Passwort test123
+Login-Seite:    http://localhost:3000
+App (geschützt): http://localhost:3000/app.html
+
+API ohne Cookie (→ 401):
+curl -i http://localhost:3000/api/engpaesse
+
+API mit Cookie (→ 200):
+curl -i -b "auth=6b07390dbbcdec58740678c4" http://localhost:3000/api/engpaesse/6b202c1bed6f69a7ad7cacec
+
+Gefälschtes Cookie (→ 401):
+curl -i -b "auth=6b07390dbbcdec58740678c5" http://localhost:3000/api/engpaesse/6b202c1bed6f69a7ad7cacec

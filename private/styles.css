@@ -1,0 +1,8 @@
+/* ==========================================================
+   EIGENE STYLES
+   ========================================================== */
+
+/* Höhe des Diagramms festlegen (volle Breite, aber flach) */
+.diagramm-bereich {
+    height: 220px;
+}

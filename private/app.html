@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="de">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Engpass-Merkliste</title>
+
+    <!-- Bootstrap CSS (wie in boilerplate.html) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Eigene Styles -->
+    <link href="styles.css" rel="stylesheet">
+</head>
+
+<body>
+
+    <!-- ========================================================== -->
+    <!-- VUE-BEREICH: alles in #app wird von Vue gesteuert           -->
+    <!-- ========================================================== -->
+    <div id="app">
+
+        <!-- ========================================================== -->
+        <!-- NAVBAR mit Status-Filter (Bootstrap)                        -->
+        <!-- ========================================================== -->
+        <!-- NEU (Barrierefreiheit): weißer statt grauer Hintergrund → Kontrast der Filterknöpfe 4,5:1 (WCAG) -->
+        <nav class="navbar border-bottom">
+            <div class="container">
+                <span class="navbar-brand">
+                    <!-- NEU: Apotheken-Logo (liegt in public/, ist also auch ohne Login erreichbar) -->
+                    <!-- alt = Beschreibung für Screenreader (Barrierefreiheit) -->
+                    <img src="logo.png" alt="Logo der österreichischen Apotheken" height="30"
+                        class="d-inline-block align-text-top me-2">
+                    Engpass-Merkliste
+                </span>
+                <div class="d-flex flex-wrap gap-2">
+                    <!-- NEU (Usability): aktiver Filter = voll blau, andere = nur umrandet -->
+                    <!-- :class = Vue-Binding: Klasse hängt von gewaehlterStatus ab (T4, Folie 13) -->
+                    <!-- aria-pressed = sagt dem Screenreader, ob der Knopf gerade "gedrückt" ist -->
+                    <button class="btn btn-sm" :class="gewaehlterStatus === '' ? 'btn-primary' : 'btn-outline-primary'"
+                        :aria-pressed="gewaehlterStatus === ''" @click="filterSetzen('')">Alle</button>
+                    <!-- ein Knopf pro Status (v-for) -->
+                    <button class="btn btn-sm" v-for="status in statusListe" :key="status"
+                        :class="gewaehlterStatus === status ? 'btn-primary' : 'btn-outline-primary'"
+                        :aria-pressed="gewaehlterStatus === status" @click="filterSetzen(status)">
+                        {{ status }}
+                    </button>
+                </div>
+                <!-- NEU: Abmelden (löscht das Cookie) -->
+                <button class="btn btn-outline-secondary btn-sm" @click="abmelden">Abmelden</button>
+            </div>
+        </nav>
+
+        <main class="container mt-4">
+            <h1>{{ titel }}</h1>
+
+            <!-- v-if: Hinweis, solange noch keine Daten da sind (wie in 19 vif.html) -->
+            <p v-if="engpassListe.length === 0">Daten werden geladen ...</p>
+            <p v-else>
+                Anzahl Einträge: {{ engpassListe.length }}
+                <span v-if="gewaehlterStatus !== ''">(Filter: {{ gewaehlterStatus }})</span>
+            </p>
+
+            <!-- NEU (Schritt 7, Extra): aktuelle BASG-Daten holen -->
+            <button class="btn btn-outline-secondary btn-sm mb-3" @click="basgAktualisieren">BASG-Daten
+                aktualisieren</button>
+            <!-- ========================================================== -->
+            <!-- NEU (Usability): MELDUNGEN oben, bleiben beim Scrollen sichtbar -->
+            <!-- ========================================================== -->
+            <!-- sticky-top = Bootstrap-Klasse: Box "klebt" oben am Bildschirmrand -->
+            <!-- grün = Erfolg -->
+            <div class="alert alert-success alert-dismissible sticky-top" v-if="meldung !== ''">
+                {{ meldung }}
+                <!-- X-Knopf: Meldung leeren → Box verschwindet (v-if) -->
+                <button type="button" class="btn-close" aria-label="Schließen" @click="meldung = ''"></button>
+            </div>
+            <!-- rot = Fehler (gleiches Muster wie auf der Login-Seite) -->
+            <div class="alert alert-danger alert-dismissible sticky-top" v-if="fehlermeldung !== ''">
+                {{ fehlermeldung }}
+                <button type="button" class="btn-close" aria-label="Schließen" @click="fehlermeldung = ''"></button>
+            </div>
+
+
+            <!-- ========================================================== -->
+            <!-- DIAGRAMM: Anzahl Einträge pro Status (Chart.js)             -->
+            <!-- ========================================================== -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h2 class="h5">Übersicht nach Status</h2>
+                    <!-- NEU: fester Kasten, der die Höhe vorgibt (Klasse in styles.css) -->
+                    <div class="diagramm-bereich">
+                        <!-- In dieses canvas zeichnet Chart.js das Diagramm (wie in boilerplate-chartjs.html) -->
+                        <canvas ref="diagrammCanvas"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========================================================== -->
+            <!-- FORMULAR: neuen Eintrag anlegen (POST)                      -->
+            <!-- ========================================================== -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h2 class="h5">Neuen Eintrag anlegen</h2>
+
+
+                    <!-- @submit.prevent: Seite nicht neu laden, sondern eintragAnlegen() aufrufen -->
+                    <form @submit.prevent="eintragAnlegen">
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label for="feldBezeichnung" class="form-label">Bezeichnung</label>
+                                <input id="feldBezeichnung" class="form-control" v-model="neuerEintrag.bezeichnung"
+                                    required>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="feldPzn" class="form-label">PZN</label>
+                                <input id="feldPzn" class="form-control" v-model="neuerEintrag.pzn">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="feldStatus" class="form-label">Status</label>
+                                <select id="feldStatus" class="form-select" v-model="neuerEintrag.status">
+                                    <option v-for="status in statusListe" :key="status">{{ status }}</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="feldDarreichungsform" class="form-label">Darreichungsform</label>
+                                <input id="feldDarreichungsform" class="form-control"
+                                    v-model="neuerEintrag.darreichungsform">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="feldWirkstoffe" class="form-label">Wirkstoffe</label>
+                                <input id="feldWirkstoffe" class="form-control" v-model="neuerEintrag.wirkstoffe">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="feldGrund" class="form-label">Grund</label>
+                                <input id="feldGrund" class="form-control" v-model="neuerEintrag.grund">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="feldBeginn" class="form-label">Beginn</label>
+                                <input id="feldBeginn" type="date" class="form-control" v-model="neuerEintrag.beginn">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-success mt-3">Speichern</button>
+                    </form>
+                </div>
+            </div>
+            <!-- ========================================================== -->
+            <!-- NEU (Usability): SUCHFELD für die Liste                     -->
+            <!-- ========================================================== -->
+            <!-- label + for/id: Screenreader liest "Suche nach Bezeichnung" vor (Barrierefreiheit) -->
+            <label for="feldSuche" class="form-label">Suche nach Bezeichnung</label>
+            <!-- v-model: was man tippt, steht sofort in suchbegriff (two-way Binding, T4 Folie 13) -->
+            <input id="feldSuche" type="search" class="form-control mb-2" v-model="suchbegriff"
+                placeholder="z. B. Bisoprolol">
+            <!-- v-if: Trefferanzahl nur zeigen, wenn gesucht wird -->
+            <p v-if="suchbegriff !== ''">Treffer: {{ gefilterteListe().length }}</p>
+            <!-- ========================================================== -->
+            <!-- LISTE: eine Bootstrap-Card pro Eintrag (v-for, wie in 20 vfor.html) -->
+            <!-- ========================================================== -->
+            <div class="row">
+                <div class="col-md-4 mb-3" v-for="eintrag in gefilterteListe()" :key="eintrag._id">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <!-- NEU (Barrierefreiheit): h3 statt h5 → Überschriften ohne Sprung (h1 → h2 → h3); Klasse h5 = gleiche Größe wie vorher -->
+                            <h3 class="h5 card-title">{{ eintrag.bezeichnung }}</h3>
+                            <p class="card-text">Status: {{ eintrag.status }}</p>
+                            <!-- Knopf öffnet das Modal (Bootstrap) und lädt die Details (Vue) -->
+                            <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#detailModal"
+                                @click="detailsLaden(eintrag._id)">
+                                Details
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- ========================================================== -->
+        <!-- MODAL: Detailansicht eines Eintrags (Bootstrap)             -->
+        <!-- ========================================================== -->
+        <!-- NEU (Barrierefreiheit): aria-labelledby → Screenreader sagt beim Öffnen "Details" an -->
+        <div class="modal fade" id="detailModal" tabindex="-1" aria-labelledby="detailTitel">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2 class="modal-title h5" id="detailTitel">Details</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+                    </div>
+                    <div class="modal-body">
+                        <!-- v-if: erst anzeigen, wenn die Details geladen sind -->
+                        <p v-if="ausgewaehlterEintrag === null">Details werden geladen ...</p>
+                        <div v-else>
+                            <p><strong>Bezeichnung:</strong> {{ ausgewaehlterEintrag.bezeichnung }}</p>
+                            <p><strong>PZN:</strong> {{ ausgewaehlterEintrag.pzn }}</p>
+                            <p><strong>Status:</strong> {{ ausgewaehlterEintrag.status }}</p>
+                            <p><strong>Darreichungsform:</strong> {{ ausgewaehlterEintrag.darreichungsform }}</p>
+                            <p><strong>Wirkstoffe:</strong> {{ ausgewaehlterEintrag.wirkstoffe }}</p>
+                            <p><strong>Grund:</strong> {{ ausgewaehlterEintrag.grund }}</p>
+                            <p><strong>Beginn:</strong> {{ ausgewaehlterEintrag.beginn || 'unbekannt' }}</p>
+                            <p><strong>Herkunft:</strong> {{ ausgewaehlterEintrag.herkunft }}</p>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <!-- NEU: Status ändern + Löschen (nur wenn Details geladen sind) -->
+                        <div class="d-flex flex-wrap gap-2 w-100" v-if="ausgewaehlterEintrag !== null">
+                            <label for="feldNeuerStatus" class="visually-hidden">Neuer Status</label>
+                            <select id="feldNeuerStatus" class="form-select w-auto" v-model="neuerStatus">
+                                <option v-for="status in statusListe" :key="status">{{ status }}</option>
+                            </select>
+                            <button type="button" class="btn btn-warning" @click="statusAendern">Status ändern</button>
+                            <!-- data-bs-dismiss schließt das Modal nach dem Klick -->
+                            <button type="button" class="btn btn-danger" data-bs-dismiss="modal"
+                                @click="eintragLoeschen">Löschen</button>
+                            <button type="button" class="btn btn-secondary ms-auto"
+                                data-bs-dismiss="modal">Schließen</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Bootstrap JavaScript (für Modal + Navbar, wie in 23 accordion.html) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Vue (wie in 17 onMounted.html / 20 vfor.html) -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+    <!-- Chart.js (wie in boilerplate-chartjs.html) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Eigener Vue-Code -->
+    <script src="scripts.js"></script>
+</body>
+
+</html>

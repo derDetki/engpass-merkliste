@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="de">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Anmeldung – Engpass-Merkliste</title>
+
+    <!-- Bootstrap CSS (wie in boilerplate.html) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body>
+
+    <!-- ========================================================== -->
+    <!-- LOGIN-SEITE (öffentlich): Anmelden oder Registrieren        -->
+    <!-- ========================================================== -->
+    <!-- NEU (Barrierefreiheit): <main> statt <div> → Screenreader findet den Hauptinhalt (wie in app.html) -->
+    <main id="app" class="container mt-5">
+        <div class="card col-md-6 mx-auto">
+            <div class="card-body">
+                <img src="logo.png" alt="Logo der österreichischen Apotheken" height="60" class="mb-3">
+                <h1 class="h4">Engpass-Merkliste – Anmeldung</h1>
+                <!-- Fehlermeldung (v-if: nur wenn es eine gibt) -->
+                <div class="alert alert-danger" v-if="fehlermeldung !== ''">{{ fehlermeldung }}</div>
+
+                <!-- @submit.prevent: Seite nicht neu laden (wie in lb05/login.html) -->
+                <form @submit.prevent="anmelden">
+                    <div class="mb-3">
+                        <label for="feldName" class="form-label">Name</label>
+                        <input id="feldName" class="form-control" v-model="formDaten.name">
+                    </div>
+                    <div class="mb-3">
+                        <label for="feldPasswort" class="form-label">Passwort</label>
+                        <input id="feldPasswort" type="password" class="form-control" v-model="formDaten.passwort">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Anmelden</button>
+                    <button type="button" class="btn btn-outline-primary ms-2"
+                        @click="registrieren">Registrieren</button>
+                </form>
+            </div>
+
+        </div>
+    </main>
+    <!-- Vue (wie in 17 onMounted.html / 20 vfor.html) -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+    <script>
+        //#region Login-Seite (Schritt6)
+        // ==========================================================
+        // VUE STARTEN
+        // ==========================================================
+        const { createApp, ref } = Vue;
+
+        createApp({
+            setup() {
+                // Formulardaten (mit v-model gebunden, wie formData in lb05/login.html)
+                const formDaten = ref({ name: '', passwort: '' });
+                const fehlermeldung = ref(''); // leer = keine Fehlermeldung
+
+                // ==========================================================
+                // DATEN AN DEN SERVER SCHICKEN (POST)
+                // ==========================================================
+                // adresse = '/api/login' oder '/api/registrieren'
+                async function senden(adresse) {
+                    // Leere Felder gar nicht erst abschicken
+                    if (formDaten.value.name === '' || formDaten.value.passwort === '') {
+                        fehlermeldung.value = 'Bitte Name und Passwort eingeben.';
+                        return;
+                    }
+
+                    // POST, nie GET – Passwörter gehören nicht in die URL (LB05-2.pdf)
+                    const antwort = await fetch(adresse, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(formDaten.value)
+                    });
+
+                    // antwort.ok = true bei Status 200–299 (also 200 oder 201)
+                    if (antwort.ok) {
+                        window.location.href = '/app.html'; // Cookie ist gesetzt → zur App weiterleiten
+                    } else {
+                        const daten = await antwort.json();
+                        fehlermeldung.value = daten.fehler; // z. B. "Name oder Passwort falsch"
+                    }
+                }
+
+                function anmelden() {
+                    senden('/api/login');
+                }
+
+                function registrieren() {
+                    senden('/api/registrieren');
+                }
+
+                return { formDaten, fehlermeldung, anmelden, registrieren }; // für das HTML freigeben
+            }
+        }).mount('#app');
+        //#endregion Schritt 6
+    </script>
+</body>
+
+</html>

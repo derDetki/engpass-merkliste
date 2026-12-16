@@ -1,0 +1,183 @@
+==========================================================
+USABILITY & BARRIEREFREIHEIT – Engpass-Merkliste
+Web Engineering Endabgabe (LB06) – Otto Detki – Stand 14.12.2026
+==========================================================
+
+
+----------------------------------------------------------
+1. ÜBERBLICK
+----------------------------------------------------------
+Der Test hat 8 Probleme gefunden: 4 bei der Bedienbarkeit (Usability)
+und 4 bei der Barrierefreiheit. Alle 8 sind behoben.
+Die automatische Prüfung mit axe meldet danach 0 Verstöße auf
+Login-Seite, App und Details-Fenster.
+
+- Usability-Test: Think-Aloud nach "usability engineering.pdf",
+  7 Testaufgaben, Bewertung nach den 7 Interaktionsprinzipien (ISO 9241-110).
+- Barrierefreiheit: automatische Prüfung mit axe (WCAG 2 A/AA) und
+  Tastatur-Test ohne Maus, nach "Web Accessibility.pdf", Folie 40.
+- Einschränkung: Der Tester war eine KI, die die App zum ersten Mal benutzt hat,
+  keine echte Apotheken-Mitarbeiterin. Spontane menschliche Reaktionen fehlen daher.
+  Die Testumgebung nutzte einen Arbeitsspeicher-Ersatz für MongoDB mit
+  BASG-Daten vom 24.11.; für die Oberfläche macht das keinen Unterschied.
+
+
+----------------------------------------------------------
+2. THINK-ALOUD-TEST: AUFGABEN UND BEOBACHTUNGEN
+----------------------------------------------------------
+Alle 7 Aufgaben ließen sich lösen. Die Probleme lagen bei Rückmeldungen,
+Orientierung und Suche, nicht bei der Grundfunktion.
+
+A1  Anmelden (auch leer und mit falschem Passwort)
+    Ergebnis: gelöst
+    Beobachtung: Fehlermeldungen verständlich und rot.
+
+A2  "Wie viele Medikamente sind nicht verfügbar?"
+    Ergebnis: gelöst
+    Laut gedacht: "Welcher Filter ist gerade aktiv? Die Knöpfe sind alle gleich blau."
+
+A3  "Warum ist Bisoprolol nicht lieferbar?"
+    Ergebnis: gelöst, mühsam
+    Laut gedacht: "Ein Suchfeld wäre gut, sonst scrolle ich durch über 800 Kärtchen."
+
+A4  Neues Medikament anlegen
+    Ergebnis: gelöst
+    Beobachtung: Meldung erscheint im Formular, neuer Eintrag ganz unten.
+
+A5  Status ändern
+    Ergebnis: gelöst
+    Laut gedacht: "Die Erfolgsmeldung sehe ich nicht, ich bin unten in der Liste."
+
+A6  Eintrag löschen
+    Ergebnis: gelöst
+    Beobachtung: Sicherheitsabfrage mit Namen gut; danach keine sichtbare Bestätigung.
+
+A7  Abmelden, danach App-Adresse direkt aufrufen
+    Ergebnis: Sackgasse
+    Beobachtung: Nur Text "Nicht angemeldet", kein Weg zurück zum Login.
+
+Zusätzlich fiel auf: Alle Meldungen waren grün, auch Fehler, weil die App
+die Antwort des Servers nicht geprüft hat.
+
+
+----------------------------------------------------------
+3. AUSWERTUNG NACH DEN 7 INTERAKTIONSPRINZIPIEN (ISO 9241-110)
+----------------------------------------------------------
+Aufgabenangemessenheit
+  + Filter nach Status mit Anzahl
+  - Keine Suche nach Name; häufigste Aufgabe ("Ist Artikel X betroffen?")
+    braucht Scrollen durch über 800 Einträge.
+
+Selbstbeschreibungsfähigkeit
+  + Klare Beschriftungen, verständliche Fehlermeldungen, aktiver Filter im Text
+  - Aktiver Filter am Knopf nicht erkennbar
+
+Erwartungskonformität
+  + Bekannte Muster: Navbar, Fenster mit X, rote Lösch-Taste
+  - Neuer Eintrag erscheint unsichtbar am Ende; Sackgasse "Nicht angemeldet"
+
+Erlernbarkeit
+  + Wenige Funktionen auf einer Seite, nach einem Durchgang klar
+  - Fachbegriffe wie "verfügbar gemäß §4 (1)" nicht erklärt (für Fachpersonal ok)
+
+Steuerbarkeit
+  + Abbrechen überall möglich (Abfrage, Schließen, X), Filter jederzeit wechselbar
+  - Nach Filterklick liegt das Ergebnis weit unten
+
+Robustheit gegen Benutzungsfehler
+  + Leere Felder abgefangen, Sicherheitsabfrage vor Löschen und BASG-Aktualisierung
+  - Meldungen nicht dort, wo man klickt; Meldung immer grün, auch bei Fehlern
+
+Benutzerbindung
+  + Erfolgsmeldungen, Diagramm als schneller Überblick, Logo schafft Vertrauen
+
+
+----------------------------------------------------------
+4. UMGESETZTE USABILITY-VERBESSERUNGEN
+----------------------------------------------------------
+1) Sackgasse ohne Login
+   Problem:  Ohne Login nur Text "Nicht angemeldet"
+   Lösung:   Text mit Link "Zur Anmeldung", Statuscode bleibt 401
+   Prinzip:  Steuerbarkeit, Erwartungskonformität
+   Datei:    index.js (checkCookie)
+   Quelle:   T6 Folie 17, lb05/server.js
+   Argument: 401 bleibt wie in T6 verlangt, nur ein Weg zurück kommt dazu.
+             res.redirect bewusst nicht verwendet (nicht in den Unterlagen).
+
+2) Meldungen sichtbar und farblich getrennt
+   Problem:  Meldungen unsichtbar (im Formular) und immer grün
+   Lösung:   Meldungen oben mit sticky-top und X zum Schließen;
+             antwort.ok prüfen, Fehler in Rot
+   Prinzip:  Selbstbeschreibungsfähigkeit, Robustheit gegen Benutzungsfehler
+   Dateien:  app.html, scripts.js
+   Quelle:   eigene Login-Seite, lb05/login.html, 19 vif.html, Bootstrap
+   Argument: Gleiches Muster wie auf der Login-Seite (fehlermeldung + alert-danger).
+             Bei abgelaufenem Cookie erscheint jetzt rot "Fehler 401, eventuell neu
+             anmelden" statt einer falschen Erfolgsmeldung. Eingaben bleiben erhalten.
+
+3) Aktiven Filter markieren
+   Problem:  Aktiver Filter nicht erkennbar
+   Lösung:   Aktiver Knopf voll blau, andere umrandet (:class), aria-pressed
+   Prinzip:  Selbstbeschreibungsfähigkeit
+   Datei:    app.html
+   Quelle:   T4 Folie 13 (Bindings)
+   Argument: Der Zustand steckt schon in gewaehlterStatus, die Ansicht folgt
+             automatisch (one-way Binding).
+
+4) Suchfeld
+   Problem:  Keine Suche bei über 800 Einträgen
+   Lösung:   Suchfeld mit v-model, Funktion gefilterteListe() mit for-Schleife
+   Prinzip:  Aufgabenangemessenheit
+   Dateien:  app.html, scripts.js
+   Quelle:   T4 Folie 13, 20 vfor.html
+   Argument: Läuft nur im Browser über die geladene Liste, Server und Datenbank
+             unverändert. Wirkt zusammen mit dem Status-Filter, Groß-/Kleinschreibung egal.
+
+
+----------------------------------------------------------
+5. BARRIEREFREIHEIT (axe + Tastatur-Test)
+----------------------------------------------------------
+Bereits erfüllt: ALT-Text am Logo, label mit for/id an jedem Eingabefeld,
+lang="de", Bedienung nur mit Tastatur möglich (Tab-Reihenfolge sinnvoll,
+Details-Fenster öffnet mit Enter und schließt mit Esc).
+
+axe fand 4 Verstöße, alle behoben:
+
+B1  Kontrast der umrandeten Filterknöpfe 4,26:1, nötig 4,5:1   (ernst)
+    Korrektur: Navbar weiß statt grau (border-bottom statt bg-body-tertiary) – app.html
+B2  Überschriften springen von h2 auf h5                      (mittel)
+    Korrektur: Kärtchen-Titel als h3 mit Klasse h5 (gleiche Größe) – app.html
+B3  Details-Fenster ohne Namen für Screenreader               (ernst)
+    Korrektur: aria-labelledby="detailTitel", Titel als h2 – app.html
+B4  Login-Seite ohne <main>-Bereich                           (mittel)
+    Korrektur: <div id="app"> wird <main id="app"> – public/index.html
+
+Ergebnis nach den Korrekturen: 0 Verstöße auf Login, App und Details-Fenster.
+
+Reflexion: Der Kontrastfehler B1 entstand erst durch die Usability-Verbesserung 3.
+Die anschließende Prüfung hat ihn aufgedeckt. Das zeigt, warum man nach jeder
+Änderung erneut prüft.
+
+Kontrastwerte laut "Web Accessibility.pdf": 4,5:1 für normale Schrift,
+3:1 für große Schrift.
+
+
+----------------------------------------------------------
+6. BEWUSST NICHT UMGESETZT / BEKANNTE GRENZEN
+----------------------------------------------------------
+- Neuer Eintrag landet am Ende der Liste: mit der Suche schnell auffindbar,
+  eine Sortierung wäre ein Zusatz-Feature.
+- "Löschen" liegt nah bei "Status ändern": die Sicherheitsabfrage mit dem
+  Medikamentennamen schützt vor versehentlichem Löschen.
+- Fachbegriffe wie "verfügbar gemäß §4 (1)" werden nicht erklärt:
+  Zielgruppe ist Apothekenpersonal, das die BASG-Begriffe kennt.
+- Jeder kann sich registrieren: für eine echte Apotheke müsste das
+  eingeschränkt werden; Registrierung ist aber in Endabgabe-2.pdf (LB05) verlangt.
+- Konsole bei abgelaufenem Cookie: datenLaden() und diagrammAktualisieren()
+  schreiben danach einen Fehler in die Browser-Konsole. Der Benutzer sieht
+  trotzdem die rote Meldung und weiß, was zu tun ist.
+- Keine Ladeanzeige außer dem Text "Daten werden geladen ...":
+  reicht bei lokaler Datenbank aus.
+- Test mit KI statt Mensch: eine Wiederholung der 7 Aufgaben mit einer Kollegin
+  aus der Apotheke wäre aussagekräftiger. Lighthouse, WAVE und VoiceOver
+  (Cmd + F5) können zusätzlich am eigenen Rechner gezeigt werden.
